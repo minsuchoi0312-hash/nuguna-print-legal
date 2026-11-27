@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<!-- 외부 파일 · 외부 접속 없음. 프린터 정보는 주소의 # 뒤에만 있어 이 서버로 오지 않는다 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'" />
+<meta name="referrer" content="no-referrer" />
+<meta name="robots" content="noindex" />
+<title>누구나프린트 · 복사기 연결</title>
+<style>
+  :root { color-scheme: light dark; --fg: #191f28; --muted: #4e5968; --fill: #f2f4f6; --bg: #ffffff; --accent: #3182f6; }
+  @media (prefers-color-scheme: dark) { :root { --fg: #ffffff; --muted: #c3c3c6; --fill: #2c2c35; --bg: #17171c; --accent: #3485fa; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+  main { max-width: 440px; min-height: 100vh; margin: 0 auto; padding: 48px 24px 32px; display: flex; flex-direction: column; }
+  .brand { font-size: 15px; font-weight: 700; color: var(--accent); margin: 0 0 20px; }
+  h1 { font-size: 26px; line-height: 1.35; letter-spacing: -0.02em; margin: 0 0 8px; }
+  .sub { margin: 0; color: var(--muted); }
+  .card { margin-top: 28px; padding: 20px; border-radius: 20px; background: var(--fill); display: flex; gap: 14px; align-items: center; }
+  .ico { flex: none; width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+  .name { font-size: 18px; font-weight: 700; margin: 0; word-break: break-all; }
+  .ip { margin: 2px 0 0; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .spacer { flex: 1; min-height: 32px; }
+  .cta { display: block; width: 100%; padding: 17px; border: 0; border-radius: 16px; background: var(--accent); color: #fff; font: inherit; font-size: 17px; font-weight: 700; text-align: center; text-decoration: none; }
+  .note { margin: 14px 0 0; font-size: 14px; color: var(--muted); text-align: center; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <p class="brand">누구나프린트</p>
+  <h1 id="title">복사기에 연결할게요</h1>
+  <p class="sub" id="sub">누구나프린트 앱이 열리면 바로 인쇄할 수 있어요.</p>
+
+  <div class="card" id="card" hidden>
+    <span class="ico" aria-hidden="true">
+      <svg width="26" height="26" viewBox="0 0 256 256" fill="currentColor"><path d="M214.67 72H200V40a8 8 0 0 0-8-8H64a8 8 0 0 0-8 8v32H41.33C27.36 72 16 82.77 16 96v80a8 8 0 0 0 8 8h32v32a8 8 0 0 0 8 8h128a8 8 0 0 0 8-8v-32h32a8 8 0 0 0 8-8V96c0-13.23-11.36-24-25.33-24ZM72 48h112v24H72Zm112 160H72v-48h112Zm40-40h-24v-16a8 8 0 0 0-8-8H64a8 8 0 0 0-8 8v16H32V96c0-4.41 4.19-8 9.33-8h173.34c5.14 0 9.33 3.59 9.33 8Zm-24-52a12 12 0 1 1-12-12 12 12 0 0 1 12 12Z"/></svg>
+    </span>
+    <div>
+      <p class="name" id="name"></p>
+      <p class="ip" id="ip"></p>
+    </div>
+  </div>
+
+  <div class="spacer"></div>
+  <a class="cta" id="open" href="#" hidden>누구나프린트로 열기</a>
+  <p class="note" id="note"></p>
+</main>
+<script>
+(function () {
+  var IPV4 = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
+  var $ = function (id) { return document.getElementById(id); };
+  var android = /Android/i.test(navigator.userAgent);
+  var tried = false;
+
+  function read() {
+    var p = new URLSearchParams(location.hash.replace(/^#/, ""));
+    var ip = (p.get("ip") || "").trim();
+    if (!IPV4.test(ip)) ip = "";
+    /* 이름: 제어 문자 빼고 40자 — 화면에는 textContent 로만 넣는다 */
+    var name = (p.get("name") || "").replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]/g, " ").replace(/\s+/g, " ").trim().slice(0, 40);
+    return { ip: ip, name: name, noapp: p.has("noapp") };
+  }
+
+  function render() {
+    var d = read();
+    if (!d.ip) {
+      $("title").textContent = "연결 정보가 없는 링크예요";
+      $("sub").textContent = "누구나프린트 앱의 'QR로 이 복사기 공유'에서 링크를 다시 받아 주세요.";
+      $("card").hidden = true;
+      $("open").hidden = true;
+      $("note").textContent = "";
+      return;
+    }
+    $("card").hidden = false;
+    $("name").textContent = d.name || "복사기";
+    $("ip").textContent = "IP " + d.ip;
+
+    var q = "ip=" + encodeURIComponent(d.ip) + (d.name ? "&name=" + encodeURIComponent(d.name) : "");
+    var page = location.href.split("#")[0];
+    var intent = "intent://connect?" + q + "#Intent;scheme=nugunaprint;package=com.nuguna.print;S.browser_fallback_url=" + encodeURIComponent(page + "#noapp&" + q) + ";end";
+
+    if (!android) {
+      $("title").textContent = "안드로이드 앱에서 열려요";
+      $("sub").textContent = "안드로이드 휴대폰에 누구나프린트를 설치한 뒤 이 링크를 열어 주세요.";
+      $("open").hidden = true;
+      $("note").textContent = "앱에서 '복사기 IP 직접 입력'에 " + d.ip + " 을 넣어도 연결돼요.";
+      return;
+    }
+    $("open").hidden = false;
+    $("open").href = intent;
+    if (d.noapp) {
+      $("title").textContent = "누구나프린트 앱이 없어요";
+      $("sub").textContent = "앱을 설치한 뒤 이 링크를 다시 열어 주세요.";
+      $("note").textContent = "같은 와이파이에 연결돼 있어야 인쇄돼요.";
+      return;
+    }
+    $("title").textContent = "복사기에 연결할게요";
+    $("sub").textContent = "누구나프린트 앱이 열리면 바로 인쇄할 수 있어요.";
+    $("note").textContent = "앱이 열리지 않으면 위 버튼을 눌러 주세요.";
+    /* 처음 한 번은 바로 앱을 열어 본다 */
+    if (!tried) {
+      tried = true;
+      location.href = intent;
+    }
+  }
+
+  window.addEventListener("hashchange", render);
+  render();
+})();
+</script>
+</body>
+</html>
